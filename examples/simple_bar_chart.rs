@@ -1,3 +1,4 @@
+use iced::Widget as _;
 use iced::widget::center;
 use iced::{Task, Theme};
 
@@ -34,7 +35,7 @@ impl App {
     fn view(&self) -> iced::Element<'_, Message> {
         center(hyozu::chart(&self.sales).design(&Theme::Light))
             .padding(20)
-            .into()
+            .boxed()
     }
 
     fn update(&mut self, _: Message) -> Task<Message> {

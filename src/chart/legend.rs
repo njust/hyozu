@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use crate::core::layout::{Limits, Node};
+use crate::core::layout::Limits;
 use crate::core::text::paragraph;
 use crate::core::widget::{Tree, tree};
 use crate::core::{Rectangle, Size, text};
@@ -39,7 +39,7 @@ where
 /// A Legend displays a key for the chart's data series.
 pub struct Legend<'a, Message, Renderer>
 where
-    Renderer: text::Renderer<Font = crate::core::Font>,
+    Renderer: text::Renderer,
 {
     entries: Vec<LegendEntry>,
     position: Position,
@@ -51,7 +51,7 @@ where
 
 impl<'a, Message, Renderer> Legend<'a, Message, Renderer>
 where
-    Renderer: text::Renderer<Font = crate::core::Font>,
+    Renderer: text::Renderer,
 {
     /// Create a new Legend from entries and configuration.
     pub fn new(
@@ -103,6 +103,7 @@ where
                 entry_rects: Vec::new(),
             }),
             children: Vec::new(),
+            ..Tree::empty()
         }
     }
 
@@ -110,13 +111,14 @@ where
     pub(super) fn diff(&self, _tree: &mut Tree) {}
 
     /// Layout the legend.
-    pub fn layout(&self, tree: &mut Tree, renderer: &Renderer, limits: &Limits) -> Node {
+    pub fn layout(&self, tree: &mut Tree, renderer: &Renderer, limits: &Limits) {
         if self.entries.is_empty() {
             {
                 let state = tree.state.downcast_mut::<State<Renderer::Paragraph>>();
                 state.entry_rects.clear();
             }
-            return Node::new(Size::ZERO);
+            tree.size = Size::ZERO;
+            return;
         }
 
         let state = tree.state.downcast_mut::<State<Renderer::Paragraph>>();
@@ -131,13 +133,13 @@ where
                 bounds: Size::INFINITE,
                 size: font_size.into(),
                 line_height: text::LineHeight::default(),
-                font: renderer.default_font(),
+                font: renderer.font(),
                 align_x: text::Alignment::Left,
                 align_y: crate::core::alignment::Vertical::Top,
                 shaping: text::Shaping::Basic,
                 wrapping: text::Wrapping::None,
                 ellipsis: text::Ellipsis::default(),
-                hint_factor: renderer.scale_factor(),
+                hint_factor: renderer.hint_factor(),
             });
             state.widths.push(state.paragraph.min_width());
         }
@@ -151,9 +153,9 @@ where
 
         let row_height = font_size + PADDING_V * 2.0;
 
-        let (node, box_width) = if self.is_horizontal() {
+        let (size, box_width) = if self.is_horizontal() {
             // Horizontal wrapping layout
-            let available_width = limits.max().width;
+            let available_width = limits.max.width;
             state.rows.clear();
             state.row_widths.clear();
 
@@ -183,7 +185,7 @@ where
             let num_rows = state.rows.len().max(1);
             let total_height = num_rows as f32 * row_height;
 
-            (Node::new(Size::new(available_width, total_height)), available_width)
+            (Size::new(available_width, total_height), available_width)
         } else {
             // Vertical stacked layout (Left/Right)
             state.rows.clear();
@@ -198,7 +200,7 @@ where
             let total_height = self.entries.len() as f32 * row_height;
 
             (
-                Node::new(Size::new(max_width + ENTRY_GAP, total_height)),
+                Size::new(max_width + ENTRY_GAP, total_height),
                 max_width + ENTRY_GAP,
             )
         };
@@ -226,7 +228,7 @@ where
         }
         state.entry_rects = entry_rects;
 
-        node
+        tree.size = size;
     }
 
     /// Draws the legend.
@@ -237,7 +239,7 @@ where
         renderer: &mut Renderer,
         design: &Theme,
         _style: &crate::core::renderer::Style,
-        layout: crate::core::Layout<'_>,
+        layout: crate::core::Layout,
         _cursor: crate::core::mouse::Cursor,
         viewport: &crate::core::Rectangle,
         palette: &crate::palette::Resolved,
@@ -323,7 +325,7 @@ where
                         shaping: crate::core::text::Shaping::Basic,
                         wrapping: crate::core::text::Wrapping::None,
                         ellipsis: crate::core::text::Ellipsis::default(),
-                        hint_factor: renderer.scale_factor(),
+                        hint_factor: renderer.hint_factor(),
                     },
                     crate::core::Point::new(x + swatch_size + SWATCH_TEXT_GAP, row_y),
                     dim(text_color),

@@ -1,3 +1,4 @@
+use iced::Widget as _;
 use hyozu::data::Mark;
 use hyozu::{LegendConfig, data, xy};
 use iced::widget::{center, column, pick_list, row};
@@ -225,7 +226,7 @@ impl App {
                 .spacing(20),
         )
         .padding(20)
-        .into()
+        .boxed()
     }
 
     fn theme(&self) -> Theme {

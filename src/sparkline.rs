@@ -1,6 +1,6 @@
 use crate::core::renderer::Renderer as _;
 use crate::core::widget::tree;
-use crate::core::{Element, Layout, Length, Rectangle, Size, Widget, layout, mouse};
+use crate::core::{Layout, Length, Rectangle, Size, Widget, layout, mouse};
 use crate::design;
 use crate::widget::Renderer;
 use crate::widget::canvas::{Frame, Path, Stroke};
@@ -153,6 +153,8 @@ impl Computed {
     }
 }
 
+impl<'a, Message, Theme> crate::core::widget::Meta for Sparkline<'a, Message, Theme> {}
+
 impl<'a, Message, Theme> Widget<Message, Theme, Renderer> for Sparkline<'a, Message, Theme>
 where
     Theme: design::Design + 'a,
@@ -174,18 +176,18 @@ where
 
     fn layout(
         &mut self,
-        _tree: &mut crate::core::widget::Tree,
+        tree: &mut crate::core::widget::Tree,
         _renderer: &Renderer,
         limits: &layout::Limits,
-    ) -> layout::Node {
-        layout::Node::new(limits.resolve(self.width, self.height, Size::new(60.0, 20.0)))
+    ) {
+        tree.size = limits.resolve(self.width, self.height, Size::new(60.0, 20.0));
     }
 
     fn update(
         &mut self,
         _tree: &mut crate::core::widget::Tree,
         _event: &crate::core::Event,
-        _layout: Layout<'_>,
+        _layout: Layout,
         _cursor: mouse::Cursor,
         _renderer: &Renderer,
         _shell: &mut crate::core::Shell<'_, Message>,
@@ -199,7 +201,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         _defaults: &crate::core::renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         _cursor: mouse::Cursor,
         _viewport: &Rectangle,
     ) {
@@ -311,15 +313,5 @@ impl<'a, Message, Theme> Sparkline<'a, Message, Theme> {
         renderer.with_translation(crate::core::Vector::new(bounds.x, bounds.y), |_| {
             frame.into_geometry();
         });
-    }
-}
-
-impl<'a, Message, Theme> From<Sparkline<'a, Message, Theme>> for Element<'a, Message, Theme, Renderer>
-where
-    Message: 'a,
-    Theme: design::Design + 'a,
-{
-    fn from(sparkline: Sparkline<'a, Message, Theme>) -> Self {
-        Element::new(sparkline)
     }
 }

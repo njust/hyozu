@@ -1,3 +1,4 @@
+use iced::Widget as _;
 use iced::widget::center;
 use iced::{Element, Theme};
 
@@ -32,7 +33,7 @@ impl App {
     fn view(&self) -> Element<'_, Message> {
         center(hyozu::chart(&self.data).design(&Theme::Light))
             .padding(20)
-            .into()
+            .boxed()
     }
 
     fn update(&mut self, _: Message) {}

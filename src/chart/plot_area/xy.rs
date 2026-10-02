@@ -1,5 +1,5 @@
 use super::Plane;
-use crate::core::layout::{Limits, Node};
+use crate::core::layout::Limits;
 use crate::core::widget::{Tree, tree};
 use crate::core::{Point, Size};
 use crate::line::marker::Shape;
@@ -51,6 +51,7 @@ where
                 resolved_sizes: Vec::new(),
             }),
             children: Vec::new(),
+            ..Tree::empty()
         }
     }
 
@@ -62,7 +63,7 @@ where
     /// Layout the scatter — transform data to pixel coordinates and resolve
     /// per-point marker diameters from the `size_by` encoding (if any).
     /// Both vectors are stored on `State` so `draw` is a pure read.
-    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, _limits: &Limits, plane: &Plane) -> Node {
+    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, _limits: &Limits, plane: &Plane) {
         let state = tree.state.downcast_mut::<State>();
 
         state.pixel_points = self.data.points.iter().map(|p| plane.to_pixel(*p)).collect();
@@ -81,7 +82,7 @@ where
             None => vec![fallback; self.data.points.len()],
         };
 
-        Node::new(Size::ZERO)
+        tree.size = Size::ZERO
     }
 
     /// Draws the scatter chart
@@ -92,7 +93,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         _style: &crate::core::renderer::Style,
-        layout: crate::core::Layout<'_>,
+        layout: crate::core::Layout,
         _cursor: crate::core::mouse::Cursor,
         _viewport: &crate::core::Rectangle,
         color_offset: usize,

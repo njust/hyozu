@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::core::Size;
-use crate::core::layout::{Limits, Node};
+use crate::core::layout::Limits;
 use crate::core::widget::{Tree, tree};
 use crate::widget::canvas::{Frame, Path, Stroke, Text as CanvasText};
 
@@ -95,6 +95,7 @@ where
             tag: tree::Tag::of::<State>(),
             state: tree::State::new(State::new()),
             children: Vec::new(),
+            ..Tree::empty()
         }
     }
 
@@ -102,9 +103,9 @@ where
 
     // ── Layout ─────────────────────────────────────────────────────
 
-    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, limits: &Limits, _plane: &Plane) -> Node {
+    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, limits: &Limits, _plane: &Plane) {
         let state = tree.state.downcast_mut::<State>();
-        let size = limits.max();
+        let size = limits.max;
         let scope = self.data.scope;
 
         // Build projection for this viewport + scope.
@@ -180,7 +181,7 @@ where
             state.bubble_circles[i].1 = r;
         }
 
-        Node::new(Size::ZERO)
+        tree.size = Size::ZERO
     }
 
     // ── Draw ───────────────────────────────────────────────────────
@@ -192,7 +193,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         _style: &crate::core::renderer::Style,
-        layout: crate::core::Layout<'_>,
+        layout: crate::core::Layout,
         _cursor: crate::core::mouse::Cursor,
         _viewport: &crate::core::Rectangle,
         color_offset: usize,

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::core::Size;
-use crate::core::layout::{Limits, Node};
+use crate::core::layout::Limits;
 use crate::core::widget::{Tree, tree};
 use crate::widget::canvas::{Frame, Path, Stroke, Text as CanvasText};
 
@@ -125,14 +125,15 @@ where
                 prev_geo: None,
             }),
             children: Vec::new(),
+            ..Tree::empty()
         }
     }
 
     pub(super) fn diff(&self, _tree: &mut Tree) {}
 
-    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, limits: &Limits, _plane: &Plane) -> Node {
+    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, limits: &Limits, _plane: &Plane) {
         let state = tree.state.downcast_mut::<State>();
-        let size = limits.max();
+        let size = limits.max;
         let current_size = (size.width, size.height);
 
         // Dirty check for the EXPENSIVE projection step: skip re-projection
@@ -258,7 +259,7 @@ where
         state.legend_min_text = format_legend_value(lo);
         state.legend_max_text = format_legend_value(hi);
 
-        Node::new(Size::ZERO)
+        tree.size = Size::ZERO
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -268,7 +269,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         _style: &crate::core::renderer::Style,
-        layout: crate::core::Layout<'_>,
+        layout: crate::core::Layout,
         _cursor: crate::core::mouse::Cursor,
         _viewport: &crate::core::Rectangle,
         _color_offset: usize,

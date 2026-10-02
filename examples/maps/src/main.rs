@@ -11,7 +11,7 @@ mod icon;
 use std::sync::Arc;
 
 use iced::widget::{button, center, column, container, pick_list, row, text};
-use iced::{Element, Fill, Font, Task, Theme};
+use iced::{Element, Fill, Font, Task, Theme, Widget as _};
 
 use hyozu::ProjectionKind;
 use hyozu::geo::{self, GeoData, MapScope};
@@ -1053,14 +1053,14 @@ impl App {
             return center(text("Loading map data...").size(20))
                 .width(Fill)
                 .height(Fill)
-                .into();
+                .boxed();
         }
 
         if self.countries.is_none() {
             return center(text("Failed to load map data.").size(20))
                 .width(Fill)
                 .height(Fill)
-                .into();
+                .boxed();
         }
 
         let toolbar = self.view_toolbar();
@@ -1069,7 +1069,7 @@ impl App {
             .height(Fill)
             .on_action(Message::ChartAction);
 
-        column![toolbar, region_bar, chart].width(Fill).height(Fill).into()
+        column![toolbar, region_bar, chart].width(Fill).height(Fill).boxed()
     }
 
     // -- Toolbar -------------------------------------------------------
@@ -1080,15 +1080,15 @@ impl App {
                 .padding([4, 8])
                 .on_press(Message::Back)
                 .style(button::text)
-                .into()
+                .boxed()
         } else {
             // Invisible placeholder to keep layout stable
-            container(text("")).width(28).into()
+            container(text("")).width(28).boxed()
         };
 
         let title = text("World Factbook Explorer").size(16);
 
-        let mut indicator_row = row![].spacing(4);
+        let mut indicator_row: iced::widget::Row<Element<'_, Message>> = row![].spacing(4);
         for &ind in &Indicator::ALL {
             let active = self.indicator == ind;
             let label: &'static str = ind.short_label();
@@ -1096,7 +1096,8 @@ impl App {
                 button(text(label).size(11))
                     .padding([4, 10])
                     .on_press(Message::SetIndicator(ind))
-                    .style(move |theme, status| tab_button_style(theme, status, active)),
+                    .style(move |theme, status| tab_button_style(theme, status, active))
+                    .boxed(),
             );
         }
 
@@ -1127,7 +1128,7 @@ impl App {
             .padding([8, 16])
             .align_y(iced::Alignment::Center)
             .width(Fill)
-            .into()
+            .boxed()
     }
 
     // -- Region bar ----------------------------------------------------
@@ -1143,14 +1144,15 @@ impl App {
             ("U.S. States", MapScope::UnitedStates),
         ];
 
-        let mut buttons = row![].spacing(4);
+        let mut buttons: iced::widget::Row<Element<'_, Message>> = row![].spacing(4);
         for &(label, scope) in &regions {
             let active = self.scope == scope;
             buttons = buttons.push(
                 button(text(label).size(11))
                     .padding([4, 10])
                     .on_press(Message::SetScope(scope))
-                    .style(move |theme, status| tab_button_style(theme, status, active)),
+                    .style(move |theme, status| tab_button_style(theme, status, active))
+                    .boxed(),
             );
         }
 
@@ -1164,7 +1166,7 @@ impl App {
                     ..Default::default()
                 }
             })
-            .into()
+            .boxed()
     }
 
     // -- Chart data ----------------------------------------------------
@@ -1255,11 +1257,11 @@ fn main() -> iced::Result {
         .window_size([1200.0, 800.0])
         .title("World Factbook Explorer")
         .settings(iced::Settings {
-            default_text_size: 13.into(),
-            default_font: Font::MONOSPACE,
+            text_size: 13.into(),
+            font: Font::MONOSPACE,
             ..Default::default()
         })
-        .font(icon::FONT)
+        .fonts([icon::FONT])
         .theme(|state: &App| state.theme.clone())
         .run()
 }

@@ -1,6 +1,6 @@
 use super::Plane;
 use crate::core::Size;
-use crate::core::layout::{Limits, Node};
+use crate::core::layout::Limits;
 use crate::core::widget::{Tree, tree};
 use crate::widget::canvas::{Frame, Path, Text as CanvasText};
 
@@ -59,6 +59,7 @@ where
                 label_rects: Vec::new(),
             }),
             children: Vec::new(),
+            ..Tree::empty()
         }
     }
 
@@ -68,18 +69,19 @@ where
     }
 
     /// Layout the pie — compute angles from values
-    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, limits: &Limits, _plane: &Plane) -> Node {
+    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, limits: &Limits, _plane: &Plane) {
         let state = tree.state.downcast_mut::<State>();
 
         let total: f64 = self.data.slices.iter().map(|s| s.value.max(0.0)).sum();
 
         if total == 0.0 {
             state.slice_angles.clear();
-            return Node::new(Size::ZERO);
+            tree.size = Size::ZERO;
+            return;
         }
 
         // Compute geometry for hit-testing (same formula as draw)
-        let size = limits.max();
+        let size = limits.max;
         let cx = size.width / 2.0;
         let cy = size.height / 2.0;
         let radius = size.width.min(size.height) / 2.0 * 0.9;
@@ -146,7 +148,7 @@ where
             })
             .collect();
 
-        Node::new(Size::ZERO)
+        tree.size = Size::ZERO
     }
 
     /// Draws the pie/donut chart
@@ -157,7 +159,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         _style: &crate::core::renderer::Style,
-        layout: crate::core::Layout<'_>,
+        layout: crate::core::Layout,
         _cursor: crate::core::mouse::Cursor,
         _viewport: &crate::core::Rectangle,
         color_offset: usize,

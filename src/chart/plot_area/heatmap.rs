@@ -1,5 +1,5 @@
 use super::Plane;
-use crate::core::layout::{Limits, Node};
+use crate::core::layout::Limits;
 use crate::core::widget::{Tree, tree};
 use crate::core::{Point, Rectangle, Size};
 use crate::data::Datum;
@@ -45,6 +45,7 @@ where
             tag: tree::Tag::of::<State>(),
             state: tree::State::new(State { cell_rects: Vec::new() }),
             children: Vec::new(),
+            ..Tree::empty()
         }
     }
 
@@ -54,7 +55,7 @@ where
     }
 
     /// Layout the heatmap - calculates cell positions and sizes.
-    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, _limits: &Limits, plane: &Plane) -> Node {
+    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, _limits: &Limits, plane: &Plane) {
         let state = tree.state.downcast_mut::<State>();
         state.cell_rects.clear();
 
@@ -62,7 +63,8 @@ where
         let cols = self.data.cols();
 
         if rows == 0 || cols == 0 {
-            return Node::new(Size::ZERO);
+            tree.size = Size::ZERO;
+            return;
         }
 
         let cell_width = plane.bounds.width / cols as f32;
@@ -81,7 +83,7 @@ where
             }
         }
 
-        Node::new(Size::ZERO)
+        tree.size = Size::ZERO
     }
 
     /// Draws the heatmap cells and optional labels.
@@ -92,7 +94,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         _style: &crate::core::renderer::Style,
-        layout: crate::core::Layout<'_>,
+        layout: crate::core::Layout,
         _cursor: crate::core::mouse::Cursor,
         _viewport: &crate::core::Rectangle,
         _color_offset: usize,

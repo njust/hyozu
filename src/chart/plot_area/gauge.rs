@@ -1,6 +1,6 @@
 use super::Plane;
 use crate::core::Size;
-use crate::core::layout::{Limits, Node};
+use crate::core::layout::Limits;
 use crate::core::widget::{Tree, tree};
 use crate::data::axis::tick;
 use crate::widget::canvas::{Frame, Path, Text};
@@ -51,6 +51,7 @@ where
                 sweep_rad: 0.0,
             }),
             children: Vec::new(),
+            ..Tree::empty()
         }
     }
 
@@ -60,7 +61,7 @@ where
     }
 
     /// Layout the gauge — compute angles
-    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, _limits: &Limits, _plane: &Plane) -> Node {
+    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, _limits: &Limits, _plane: &Plane) {
         let state = tree.state.downcast_mut::<State>();
 
         let range = self.data.max - self.data.min;
@@ -73,7 +74,7 @@ where
         state.sweep_rad = self.data.sweep.to_radians();
         state.value_angle = proportion * state.sweep_rad;
 
-        Node::new(Size::ZERO)
+        tree.size = Size::ZERO
     }
 
     /// Draws the gauge chart
@@ -84,7 +85,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         _style: &crate::core::renderer::Style,
-        layout: crate::core::Layout<'_>,
+        layout: crate::core::Layout,
         _cursor: crate::core::mouse::Cursor,
         _viewport: &crate::core::Rectangle,
         color_offset: usize,

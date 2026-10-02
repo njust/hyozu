@@ -1,4 +1,4 @@
-use crate::core::layout::{Limits, Node};
+use crate::core::layout::Limits;
 use crate::core::text::paragraph;
 use crate::core::widget::{Tree, tree};
 use crate::core::{Point, Size, text};
@@ -46,6 +46,7 @@ where
                 paragraph: paragraph::Plain::default(),
             }),
             children: Vec::new(),
+            ..Tree::empty()
         }
     }
 
@@ -55,7 +56,7 @@ where
     }
 
     /// Layout the title, measuring text and calculating size
-    pub fn layout(&self, tree: &mut Tree, renderer: &Renderer, limits: &Limits) -> Node {
+    pub fn layout(&self, tree: &mut Tree, renderer: &Renderer, limits: &Limits) {
         let state = tree.state.downcast_mut::<State<Renderer::Paragraph>>();
 
         // Update paragraph with title text
@@ -64,22 +65,22 @@ where
             bounds: Size::INFINITE,
             size: 16.0.into(), // TODO: Make configurable
             line_height: text::LineHeight::default(),
-            font: renderer.default_font(),
+            font: renderer.font(),
             align_x: text::Alignment::Center,
             align_y: crate::core::alignment::Vertical::Top,
             shaping: text::Shaping::Basic,
             wrapping: text::Wrapping::None,
             ellipsis: text::Ellipsis::default(),
-            hint_factor: renderer.scale_factor(),
+            hint_factor: renderer.hint_factor(),
         });
 
         let text_size = state.paragraph.min_bounds();
         let padding = 10.0; // Padding above and below title
 
         // Title takes full width, height is text height plus padding
-        let size = Size::new(limits.max().width, text_size.height + padding * 2.0);
+        let size = Size::new(limits.max.width, text_size.height + padding * 2.0);
 
-        Node::new(size)
+        tree.size = size;
     }
 
     /// Draws the title
@@ -90,7 +91,7 @@ where
         renderer: &mut Renderer,
         design: &D,
         _style: &crate::core::renderer::Style,
-        layout: crate::core::Layout<'_>,
+        layout: crate::core::Layout,
         _cursor: crate::core::mouse::Cursor,
         viewport: &crate::core::Rectangle,
     ) where
@@ -112,14 +113,14 @@ where
                 content: self.text.to_string(),
                 bounds: Size::new(bounds.width, bounds.height),
                 size: 16.0.into(),
-                font: renderer.default_font(),
+                font: renderer.font(),
                 align_x: crate::core::alignment::Horizontal::Center.into(),
                 align_y: crate::core::alignment::Vertical::Top,
                 line_height: crate::core::text::LineHeight::default(),
                 shaping: crate::core::text::Shaping::Basic,
                 wrapping: crate::core::text::Wrapping::None,
                 ellipsis: crate::core::text::Ellipsis::default(),
-                hint_factor: renderer.scale_factor(),
+                hint_factor: renderer.hint_factor(),
             },
             position,
             text_color,

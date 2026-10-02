@@ -9,18 +9,18 @@ use charts::{ChartId, Variant};
 
 use hyozu::Data;
 use iced::widget::{button, column, container, row, scrollable, text};
-use iced::{Element, Fill, Font, Shrink, Task, Theme};
+use iced::{Element, Fill, Font, Shrink, Task, Theme, Widget as _};
 
 pub fn main() -> iced::Result {
     iced::application(App::new, App::update, App::view)
         .window_size([1200.0, 800.0])
         .title("hyozu gallery")
         .settings(iced::Settings {
-            default_text_size: 13.into(),
-            default_font: Font::MONOSPACE,
+            text_size: 13.into(),
+            font: Font::MONOSPACE,
             ..Default::default()
         })
-        .font(icon::FONT)
+        .fonts([icon::FONT])
         .theme(|state: &App| state.theme.clone())
         .run()
 }
@@ -108,11 +108,11 @@ impl App {
                 let id = self.active_chart.unwrap();
                 let variant = &self.variants[id.0];
                 let data = &self.data[id.0];
-                detail.view(variant, data, self.dark).map(Message::Detail)
+                detail.view(variant, data).map(Message::Detail).boxed()
             }
         };
 
-        row![sidebar, content].into()
+        row![sidebar, content].boxed()
     }
 
     fn view_sidebar(&self) -> Element<'_, Message> {
@@ -139,7 +139,7 @@ impl App {
             .on_press(Message::ToggleDark)
             .style(button::text);
 
-        let spacer = container(column![]).height(Fill);
+        let spacer = container(iced::widget::Space::new()).height(Fill);
 
         let sidebar_content = column![sidebar_col, spacer, theme_btn]
             .spacing(6)
@@ -156,7 +156,7 @@ impl App {
                     ..Default::default()
                 }
             })
-            .into()
+            .boxed()
     }
 
     fn view_grid(&self) -> Element<'_, Message> {
@@ -166,23 +166,23 @@ impl App {
             .filter(|v| self.filter.is_none() || self.filter == Some(v.category))
             .collect();
 
-        let mut grid_col = column![].spacing(16).padding(16);
+        let mut grid_col: iced::widget::Column<Element<'_, Message>> = column![].spacing(16).padding(16);
 
         for pair in visible.chunks(2) {
-            let mut chart_row = row![].spacing(16);
+            let mut chart_row: iced::widget::Row<Element<'_, Message>> = row![].spacing(16);
 
             for variant in pair {
                 chart_row = chart_row.push(self.view_card(variant));
             }
 
             if pair.len() == 1 {
-                chart_row = chart_row.push(container(column![]).width(Fill).height(Shrink));
+                chart_row = chart_row.push(container(iced::widget::Space::new()).width(Fill).height(Shrink).boxed());
             }
 
-            grid_col = grid_col.push(chart_row);
+            grid_col = grid_col.push(chart_row.boxed());
         }
 
-        scrollable(grid_col).width(Fill).height(Fill).into()
+        scrollable(grid_col).width(Fill).height(Fill).boxed()
     }
 
     fn view_card<'a>(&'a self, variant: &'a Variant) -> Element<'a, Message> {
@@ -197,7 +197,7 @@ impl App {
             .on_press(Message::SelectChart(id))
             .style(card_button_style);
 
-        container(card).width(Fill).into()
+        container(card).width(Fill).boxed()
     }
 }
 
@@ -208,7 +208,7 @@ fn sidebar_button(label: &str, active: bool, msg: Message) -> Element<'_, Messag
         .on_press(msg)
         .style(move |theme, status| sidebar_button_style(theme, status, active));
 
-    btn.into()
+    btn.boxed()
 }
 
 fn sidebar_button_style(theme: &Theme, status: button::Status, active: bool) -> button::Style {

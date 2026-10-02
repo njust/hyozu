@@ -1,3 +1,4 @@
+use iced::Widget as _;
 use hyozu::{Color, LegendConfig, chart, data, encoding, xy};
 use iced::Task;
 use iced::widget::center;
@@ -69,6 +70,6 @@ impl App {
     fn view(&self) -> iced::Element<'_, Message> {
         center(chart(&self.data).on_action(Message::ChartAction).padding(40))
             .padding(20)
-            .into()
+            .boxed()
     }
 }

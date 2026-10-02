@@ -1,3 +1,4 @@
+use iced::Widget as _;
 use iced::Task;
 use iced::widget::center;
 
@@ -55,6 +56,6 @@ impl App {
     fn view(&self) -> iced::Element<'_, Message> {
         center(hyozu::chart(&self.data).on_action(Message::ChartAction).padding(40))
             .padding(20)
-            .into()
+            .boxed()
     }
 }

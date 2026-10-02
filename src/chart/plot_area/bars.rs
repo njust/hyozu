@@ -1,5 +1,5 @@
 use super::{Plane, PlotInsets};
-use crate::core::layout::{Limits, Node};
+use crate::core::layout::Limits;
 use crate::core::widget::{Tree, tree};
 use crate::core::{Point, Rectangle, Size};
 use crate::data::Datum;
@@ -103,6 +103,7 @@ where
                 series_fill_plans: Vec::new(),
             }),
             children: Vec::new(),
+            ..Tree::empty()
         }
     }
 
@@ -206,14 +207,15 @@ where
     }
 
     /// Layout the bars - calculates bar positions and sizes
-    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, _limits: &Limits, plane: &Plane) -> Node {
+    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, _limits: &Limits, plane: &Plane) {
         use crate::mark::bar::Direction;
 
         let state = tree.state.downcast_mut::<State>();
 
         if self.data.series.is_empty() {
             state.series_rects.clear();
-            return Node::new(Size::ZERO);
+            tree.size = Size::ZERO;
+            return;
         }
 
         // Determine number of bins (positions) - use max points across all series
@@ -221,7 +223,8 @@ where
 
         if num_bins == 0 {
             state.series_rects.clear();
-            return Node::new(Size::ZERO);
+            tree.size = Size::ZERO;
+            return;
         }
 
         let bar_length = self.data.size.get();
@@ -252,7 +255,7 @@ where
             .collect();
 
         // Bars take no space - they're rendered within the plane
-        Node::new(Size::ZERO)
+        tree.size = Size::ZERO
     }
 
     /// Layout bars vertically (default) - bars grow upward from baseline.
@@ -606,7 +609,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         _style: &crate::core::renderer::Style,
-        _layout: crate::core::Layout<'_>,
+        _layout: crate::core::Layout,
         _cursor: crate::core::mouse::Cursor,
         _viewport: &crate::core::Rectangle,
         color_offset: usize,

@@ -1,5 +1,5 @@
 use crate::axis::{Alignment, Axis, Bounds, Kind, Orientation, TextAlign};
-use crate::core::layout::{Limits, Node};
+use crate::core::layout::Limits;
 use crate::core::text::{self, paragraph};
 use crate::core::widget::{Tree, tree};
 use crate::core::{Point, Size};
@@ -373,7 +373,7 @@ where
 pub struct Guide<'a, Message, Renderer>
 where
     Message: 'a,
-    Renderer: text::Renderer<Font = crate::core::Font>,
+    Renderer: text::Renderer,
 {
     axis: &'a Axis,
     marks: &'a [crate::Mark],
@@ -383,7 +383,7 @@ where
 impl<'a, Message, Renderer> Guide<'a, Message, Renderer>
 where
     Message: 'a,
-    Renderer: text::Renderer<Font = crate::core::Font>,
+    Renderer: text::Renderer,
 {
     /// Create a new Guide borrowing an Axis and marks
     pub fn new(axis: &'a Axis, marks: &'a [crate::Mark]) -> Self {
@@ -952,6 +952,7 @@ where
                 label_insets: (0.0, 0.0),
             }),
             children,
+            ..Tree::empty()
         }
     }
 
@@ -979,7 +980,7 @@ where
         limits: &Limits,
         overflow: (f32, f32),
         min_inset: (f32, f32),
-    ) -> Node {
+    ) {
         // Compute bounds first, then generate ticks within those bounds
         let bounds = self.compute_axis_bounds();
         let (label_info, tick_positions) = self.compute_ticks_and_labels(bounds);
@@ -994,16 +995,18 @@ where
         let (min_value, max_value) = (state.bounds.min(), state.bounds.max());
 
         if labels.is_empty() || (!self.axis.has_ticks() && !self.axis.has_labels()) {
-            return Node::new(Size::ZERO);
+            tree.size = Size::ZERO;
+            return;
         }
 
         let tick_length = 5.0;
         let label_offset = 8.0;
-        let max_size = limits.max();
+        let max_size = limits.max;
 
-        match self.axis.orientation() {
+        tree.size = match self.axis.orientation() {
             Orientation::Left | Orientation::Right => self.layout_vertical(
                 state,
+                &mut tree.children,
                 renderer,
                 max_size,
                 tick_length,
@@ -1015,6 +1018,7 @@ where
             ),
             Orientation::Bottom | Orientation::Top => self.layout_horizontal(
                 state,
+                &mut tree.children,
                 renderer,
                 max_size,
                 tick_length,
@@ -1032,6 +1036,7 @@ where
     fn layout_vertical(
         &self,
         state: &mut State<Renderer::Paragraph>,
+        children: &mut [Tree],
         renderer: &Renderer,
         max_size: Size,
         tick_length: f32,
@@ -1040,7 +1045,7 @@ where
         max_value: f64,
         overflow: (f32, f32),
         min_inset: (f32, f32),
-    ) -> Node {
+    ) -> Size {
         // Use cached label info from state
         let label_data = &state.label_info;
         let value_range = max_value - min_value;
@@ -1051,7 +1056,9 @@ where
         }
 
         // Calculate width and position each label
-        let mut children = Vec::new();
+        for child in children.iter_mut() {
+            child.size = Size::ZERO;
+        }
         let mut max_label_width = 0.0f32;
 
         // First pass: measure all labels
@@ -1064,13 +1071,13 @@ where
                 bounds: Size::INFINITE,
                 size: self.axis.label_size().unwrap_or(12.0.into()),
                 line_height: text::LineHeight::default(),
-                font: self.axis.font().unwrap_or_else(|| renderer.default_font()),
+                font: self.axis.font().unwrap_or_else(|| renderer.font()),
                 align_x: text::Alignment::Left,
                 align_y: alignment::Vertical::Top,
                 shaping: text::Shaping::Basic,
                 wrapping: text::Wrapping::None,
                 ellipsis: text::Ellipsis::default(),
-                hint_factor: renderer.scale_factor(),
+                hint_factor: renderer.hint_factor(),
             });
 
             max_label_width = max_label_width.max(paragraph.min_bounds().width);
@@ -1135,10 +1142,8 @@ where
                 max_size.height / 2.0
             };
 
-            children.push(
-                Node::new(Size::new(label_width, label_height))
-                    .move_to(Point::ORIGIN + crate::core::Vector::new(0.0, y)),
-            );
+            children[i].size = Size::new(label_width, label_height);
+            children[i].translation = crate::core::Vector::new(0.0, y);
         }
 
         let width = if self.axis.has_labels() {
@@ -1149,7 +1154,7 @@ where
             0.0
         };
 
-        Node::with_children(Size::new(width, max_size.height), children)
+        Size::new(width, max_size.height)
     }
 
     /// Layout a horizontal axis (top/bottom)
@@ -1157,6 +1162,7 @@ where
     fn layout_horizontal(
         &self,
         state: &mut State<Renderer::Paragraph>,
+        children: &mut [Tree],
         renderer: &Renderer,
         max_size: Size,
         tick_length: f32,
@@ -1165,7 +1171,7 @@ where
         max_value: f64,
         overflow: (f32, f32),
         min_inset: (f32, f32),
-    ) -> Node {
+    ) -> Size {
         // Use cached label info from state
         let label_data = &state.label_info;
         let value_range = max_value - min_value;
@@ -1176,7 +1182,6 @@ where
         }
 
         // Position each label along the x-axis
-        let mut children = Vec::new();
         let n = label_data.len();
 
         // Compute the allotted column width per label: the pixel distance
@@ -1228,13 +1233,13 @@ where
                 bounds: Size::new(column_width, f32::INFINITY),
                 size: self.axis.label_size().unwrap_or(12.0.into()),
                 line_height: text::LineHeight::default(),
-                font: self.axis.font().unwrap_or_else(|| renderer.default_font()),
+                font: self.axis.font().unwrap_or_else(|| renderer.font()),
                 align_x: text::Alignment::Left,
                 align_y: alignment::Vertical::Top,
                 shaping: text::Shaping::Basic,
                 wrapping,
                 ellipsis,
-                hint_factor: renderer.scale_factor(),
+                hint_factor: renderer.hint_factor(),
             });
         }
 
@@ -1293,14 +1298,12 @@ where
                 max_size.width / 2.0
             };
 
-            children.push(
-                Node::new(Size::new(label_width, label_height))
-                    .move_to(Point::ORIGIN + crate::core::Vector::new(x, 0.0)),
-            );
+            children[i].size = Size::new(label_width, label_height);
+            children[i].translation = crate::core::Vector::new(x, 0.0);
         }
 
         let height = max_label_height + tick_length + label_offset;
-        Node::with_children(Size::new(max_size.width, height), children)
+        Size::new(max_size.width, height)
     }
 
     /// Draws tick marks and labels at their laid-out positions.
@@ -1312,7 +1315,7 @@ where
         renderer: &mut Renderer,
         design: &D,
         _style: &crate::core::renderer::Style,
-        layout: crate::core::Layout<'_>,
+        layout: crate::core::Layout,
         _cursor: crate::core::mouse::Cursor,
         viewport: &crate::core::Rectangle,
     ) where
@@ -1430,7 +1433,7 @@ where
         }
 
         // Then, draw labels at their positions from layout
-        for ((i, (_pos, _label)), child_layout) in label_data.iter().enumerate().zip(layout.children()) {
+        for ((i, (_pos, _label)), (child_layout, _)) in label_data.iter().enumerate().zip(layout.iter(&tree.children)) {
             let child_bounds = child_layout.bounds();
 
             // Draw label if we have it

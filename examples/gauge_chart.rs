@@ -1,3 +1,4 @@
+use iced::Widget as _;
 use hyozu::{Action, Function, Map, data, gauge, item, props};
 use iced::widget::{center, column, pick_list, row};
 use iced::{Center, Fill, Subscription, Task, Theme, keyboard, window};
@@ -173,7 +174,7 @@ impl App {
                 .spacing(20),
         )
         .padding(20)
-        .into()
+        .boxed()
     }
 
     fn theme(&self) -> Theme {

@@ -1,3 +1,4 @@
+use iced::Widget as _;
 use hyozu::mark::pie;
 use hyozu::{data, pie as pie_fn};
 use iced::widget::{center, column, pick_list, row};
@@ -123,7 +124,7 @@ impl App {
                 .spacing(20),
         )
         .padding(20)
-        .into()
+        .boxed()
     }
 
     fn theme(&self) -> Theme {

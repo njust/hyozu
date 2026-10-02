@@ -1,6 +1,6 @@
 use super::Plane;
 use crate::core::Size;
-use crate::core::layout::{Limits, Node};
+use crate::core::layout::Limits;
 use crate::core::widget::{Tree, tree};
 use crate::line::LineStyle;
 use crate::widget::canvas::{Frame, LineCap, LineDash, Path, Stroke, Text as CanvasText};
@@ -60,6 +60,7 @@ where
                 label_rects: Vec::new(),
             }),
             children: Vec::new(),
+            ..Tree::empty()
         }
     }
 
@@ -70,7 +71,7 @@ where
 
     /// Layout the line - transforms data coordinates to pixel coordinates
     /// and creates child nodes for labels
-    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, _limits: &Limits, plane: &Plane) -> Node {
+    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, _limits: &Limits, plane: &Plane) {
         let state = tree.state.downcast_mut::<State>();
 
         // Transform all data points to pixel coordinates
@@ -180,7 +181,7 @@ where
         }
 
         // Line takes no space - it's rendered within the plane
-        Node::new(Size::ZERO)
+        tree.size = Size::ZERO
     }
 
     /// Draws the line using pre-calculated pixel coordinates
@@ -191,7 +192,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         _style: &crate::core::renderer::Style,
-        layout: crate::core::Layout<'_>,
+        layout: crate::core::Layout,
         _cursor: crate::core::mouse::Cursor,
         _viewport: &crate::core::Rectangle,
         color_offset: usize,

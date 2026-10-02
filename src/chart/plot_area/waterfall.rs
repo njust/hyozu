@@ -1,5 +1,5 @@
 use super::Plane;
-use crate::core::layout::{Limits, Node};
+use crate::core::layout::Limits;
 use crate::core::widget::{Tree, tree};
 use crate::core::{Rectangle, Size};
 use crate::data::Datum;
@@ -52,6 +52,7 @@ where
                 tops: Vec::new(),
             }),
             children: Vec::new(),
+            ..Tree::empty()
         }
     }
 
@@ -61,14 +62,15 @@ where
     }
 
     /// Layout the waterfall — compute bar positions from running totals
-    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, _limits: &Limits, plane: &Plane) -> Node {
+    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, _limits: &Limits, plane: &Plane) {
         let state = tree.state.downcast_mut::<State>();
 
         if self.data.entries.is_empty() {
             state.rects.clear();
             state.kinds.clear();
             state.tops.clear();
-            return Node::new(Size::ZERO);
+            tree.size = Size::ZERO;
+            return;
         }
 
         let num_entries = self.data.entries.len();
@@ -139,7 +141,7 @@ where
             state.kinds.push(entry.kind);
         }
 
-        Node::new(Size::ZERO)
+        tree.size = Size::ZERO
     }
 
     /// Draws the waterfall chart
@@ -150,7 +152,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         _style: &crate::core::renderer::Style,
-        layout: crate::core::Layout<'_>,
+        layout: crate::core::Layout,
         _cursor: crate::core::mouse::Cursor,
         _viewport: &crate::core::Rectangle,
     ) where

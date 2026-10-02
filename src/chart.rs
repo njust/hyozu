@@ -9,7 +9,7 @@ pub mod value;
 use std::borrow::Cow;
 
 use crate::core::widget::{Tree, tree};
-use crate::core::{Element, Event, Layout, Length, Padding, Point, Rectangle, Size, Widget, layout, mouse};
+use crate::core::{Event, Layout, Length, Padding, Point, Rectangle, Size, Widget, layout, mouse};
 use crate::data::tooltip::TooltipEntry;
 use crate::widget::Renderer;
 
@@ -268,6 +268,11 @@ fn find_nearest_hover(local: Point, plot_area_tree: &Tree, plane: &plot_area::Pl
     Some(hover::State { data_x, entries })
 }
 
+impl<'a, Message, Design, Theme> crate::core::widget::Meta for Chart<'a, Message, Design, Theme>
+where
+    Design: design::Design + Clone,
+{}
+
 impl<'a, Message, Design, Theme> Widget<Message, Theme, Renderer> for Chart<'a, Message, Design, Theme>
 where
     Design: design::Design + Clone + 'a,
@@ -296,9 +301,7 @@ where
         }
     }
 
-    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
-        use crate::core::Point;
-
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
         let size = limits.resolve(self.width, self.height, Size::ZERO);
 
         // Calculate inner size after padding
@@ -311,21 +314,18 @@ where
         let scene_tree = &mut tree.children[0];
 
         // Delegate layout to scene with padded limits
-        let scene_node = self
-            .scene
+        self.scene
             .layout(scene_tree, renderer, &layout::Limits::new(Size::ZERO, inner_size));
 
-        // Position scene node with padding offset
-        layout::Node::with_children(size, vec![
-            scene_node.move_to(Point::new(self.padding.left, self.padding.top)),
-        ])
+        scene_tree.translation = crate::core::Vector::new(self.padding.left, self.padding.top);
+        tree.size = size;
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         _renderer: &Renderer,
         shell: &mut crate::core::Shell<'_, Message>,
@@ -585,7 +585,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         defaults: &crate::core::renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
@@ -600,7 +600,7 @@ where
         draw_background(renderer, &style, layout.bounds());
 
         // Draw scene contents (use child layout which accounts for padding)
-        let scene_layout = layout.children().next().unwrap();
+        let scene_layout = layout.iter(&tree.children).next().unwrap().0;
 
         let state = tree.state.downcast_ref::<State>();
 
@@ -642,7 +642,7 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         _viewport: &Rectangle,
         _renderer: &Renderer,
@@ -680,7 +680,7 @@ where
     /// over the `idx`-th entry swatch+label, else `None`. Shared between
     /// click handling in `update` and cursor feedback in `mouse_interaction`
     /// so both use the exact same hit region.
-    fn legend_entry_at(&self, tree: &Tree, layout: Layout<'_>, cursor: mouse::Cursor) -> Option<usize> {
+    fn legend_entry_at(&self, tree: &Tree, layout: Layout, cursor: mouse::Cursor) -> Option<usize> {
         let legend = self.scene.legend()?;
         if !legend.interactive() {
             return None;
@@ -703,17 +703,6 @@ where
         legend_state.entry_rects.iter().enumerate().find_map(|(i, maybe_rect)| {
             maybe_rect.and_then(|r| r.expand(LEGEND_HIT_PADDING).contains(probe).then_some(i))
         })
-    }
-}
-
-impl<'a, Message, Design, Theme> From<Chart<'a, Message, Design, Theme>> for Element<'a, Message, Theme, Renderer>
-where
-    Message: 'a,
-    Design: design::Design + Clone + 'a,
-    Theme: design::Design + 'a,
-{
-    fn from(chart: Chart<'a, Message, Design, Theme>) -> Self {
-        Element::new(chart)
     }
 }
 
@@ -944,7 +933,7 @@ fn draw_tooltip_overlay<Message>(
         });
 
         // Draw tooltip box using renderer fill_quad/fill_text
-        let font = renderer.default_font();
+        let font = renderer.font();
         let font_size: f32 = 12.0;
         let line_height_px: f32 = 18.0;
         let swatch_size: f32 = 8.0;
@@ -1052,7 +1041,7 @@ fn draw_tooltip_overlay<Message>(
                     shaping: crate::core::text::Shaping::Basic,
                     wrapping: crate::core::text::Wrapping::None,
                     ellipsis: crate::core::text::Ellipsis::default(),
-                    hint_factor: renderer.scale_factor(),
+                    hint_factor: renderer.hint_factor(),
                 },
                 Point::new(text_x, row_y + (line_height_px - font_size) / 2.0),
                 label_color,

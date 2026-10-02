@@ -1,6 +1,6 @@
 use super::Plane;
 use crate::core::Size;
-use crate::core::layout::{Limits, Node};
+use crate::core::layout::Limits;
 use crate::core::widget::{Tree, tree};
 use crate::data::Datum;
 use crate::mark::rule::RuleOrientation;
@@ -44,6 +44,7 @@ where
             tag: tree::Tag::of::<State>(),
             state: tree::State::new(State { position: 0.0 }),
             children: Vec::new(),
+            ..Tree::empty()
         }
     }
 
@@ -53,7 +54,7 @@ where
     }
 
     /// Layout the rule — convert value to pixel position
-    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, _limits: &Limits, plane: &Plane) -> Node {
+    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, _limits: &Limits, plane: &Plane) {
         let state = tree.state.downcast_mut::<State>();
 
         match self.data.orientation {
@@ -67,7 +68,7 @@ where
             }
         }
 
-        Node::new(Size::ZERO)
+        tree.size = Size::ZERO
     }
 
     /// Draws the rule line
@@ -78,7 +79,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         _style: &crate::core::renderer::Style,
-        layout: crate::core::Layout<'_>,
+        layout: crate::core::Layout,
         _cursor: crate::core::mouse::Cursor,
         _viewport: &crate::core::Rectangle,
     ) where

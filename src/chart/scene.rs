@@ -14,7 +14,7 @@ use crate::widget::renderer::geometry;
 /// Follows the pane_grid::Content pattern from iced.
 pub struct Scene<'a, Message, Renderer>
 where
-    Renderer: text::Renderer<Font = crate::core::Font> + geometry::Renderer,
+    Renderer: text::Renderer + geometry::Renderer,
 {
     // The 7 pieces (6 optional, plot area required)
     title: Option<Title<'a, Message, Renderer>>,
@@ -44,7 +44,7 @@ where
 
 impl<'a, Message, Renderer> Scene<'a, Message, Renderer>
 where
-    Renderer: text::Renderer<Font = crate::core::Font> + geometry::Renderer,
+    Renderer: text::Renderer + geometry::Renderer,
 {
     /// Returns tree state for Scene's 7 children (like Content::state)
     pub(super) fn state(&self) -> Tree {
@@ -298,12 +298,11 @@ where
         tree: &mut Tree,
         renderer: &Renderer,
         limits: &crate::core::layout::Limits,
-    ) -> crate::core::layout::Node {
-        use crate::core::layout::Node;
-        use crate::core::{Point, Size};
+    ) {
+        use crate::core::{Point, Size, Vector};
         use crate::data::legend::Position as LPos;
 
-        let available = limits.max();
+        let available = limits.max;
         let lim = |w, h| crate::core::layout::Limits::new(Size::ZERO, Size::new(w, h));
 
         // Tree indices: [0: title, 1: legend, 2: top, 3: right, 4: bottom, 5: left, 6: plot]
@@ -313,30 +312,28 @@ where
         let legend_is_above = matches!(legend_pos, Some(LPos::Above));
 
         // Phase 1: Title (always at top, full width)
-        let (title_height, title_node) = if let Some(title) = &self.title {
+        let title_height = if let Some(title) = &self.title {
             if let Some(title_tree) = tree.children.get_mut(0) {
-                let node = title.layout(title_tree, renderer, &lim(available.width, available.height));
-                let h = node.size().height;
-                (h, Some(node))
+                title.layout(title_tree, renderer, &lim(available.width, available.height));
+                title_tree.size.height
             } else {
-                (0.0, None)
+                0.0
             }
         } else {
-            (0.0, None)
+            0.0
         };
 
         // Phase 2: Side legend measurement (Left/Right)
         let (legend_side_width, legend_side_node) = if legend_is_side {
             if let (Some(legend), Some(legend_tree)) = (&self.legend, tree.children.get_mut(1)) {
                 let remaining_h = available.height - title_height;
-                let node = legend.layout(legend_tree, renderer, &lim(available.width, remaining_h));
-                let w = node.size().width;
-                (w, Some(node))
+                legend.layout(legend_tree, renderer, &lim(available.width, remaining_h));
+                (legend_tree.size.width, true)
             } else {
-                (0.0, None)
+                (0.0, false)
             }
         } else {
-            (0.0, None)
+            (0.0, false)
         };
 
         // Phase 3a: Measure secondary axes (top and right)
@@ -344,28 +341,28 @@ where
             let remaining_h = available.height - title_height;
             let top_tree = &mut tree.children[2];
             let top_height = if let Some(guide) = &self.top_axis {
-                let node = guide.layout(
+                guide.layout(
                     top_tree,
                     renderer,
                     &lim(available.width, remaining_h),
                     (0.0, 0.0),
                     (0.0, 0.0),
                 );
-                node.size().height
+                top_tree.size.height
             } else {
                 0.0
             };
             let right_tree = &mut tree.children[3];
             let vertical = remaining_h - top_height;
             let right_width = if let Some(guide) = &self.right_axis {
-                let node = guide.layout(
+                guide.layout(
                     right_tree,
                     renderer,
                     &lim(available.width, vertical),
                     (0.0, 0.0),
                     (0.0, 0.0),
                 );
-                node.size().width
+                right_tree.size.width
             } else {
                 0.0
             };
@@ -384,28 +381,28 @@ where
             // don't affect the returned width/height, so the measurement
             // remains correct. Data bounds are written to state.
             let bottom_height = if let Some(guide) = &self.bottom_axis {
-                let node = guide.layout(
+                guide.layout(
                     bottom_tree,
                     renderer,
                     &lim(available.width, remaining_h),
                     (0.0, 0.0),
                     (0.0, 0.0),
                 );
-                node.size().height
+                bottom_tree.size.height
             } else {
                 0.0
             };
 
             let vertical = remaining_h - bottom_height;
             let left_width = if let Some(guide) = &self.left_axis {
-                let node = guide.layout(
+                guide.layout(
                     left_tree,
                     renderer,
                     &lim(available.width, vertical),
                     (0.0, 0.0),
                     (0.0, 0.0),
                 );
-                node.size().width
+                left_tree.size.width
             } else {
                 0.0
             };
@@ -419,14 +416,13 @@ where
         // Phase 5: Above/Below legend measurement (needs plot_width for wrapping)
         let (legend_tb_height, legend_tb_node) = if !legend_is_side {
             if let (Some(legend), Some(legend_tree)) = (&self.legend, tree.children.get_mut(1)) {
-                let node = legend.layout(legend_tree, renderer, &lim(plot_width, available.height));
-                let h = node.size().height;
-                (h, Some(node))
+                legend.layout(legend_tree, renderer, &lim(plot_width, available.height));
+                (legend_tree.size.height, true)
             } else {
-                (0.0, None)
+                (0.0, false)
             }
         } else {
-            (0.0, None)
+            (0.0, false)
         };
 
         let above_legend_h = if legend_is_above { legend_tb_height } else { 0.0 };
@@ -585,7 +581,7 @@ where
             insets: plot_insets,
         };
 
-        let plot_area_node = self.plot_area.layout(
+        self.plot_area.layout(
             &mut second_children[1],
             renderer,
             &lim(plot_width, plot_height),
@@ -594,8 +590,7 @@ where
             axis_layout,
         );
 
-        // Phase 8: Position all nodes
-        let mut layout_children = Vec::new();
+        // Phase 8: Position all children in the tree
 
         // Compute vertical offsets
         let legend_left_x = if legend_pos == Some(LPos::Left) {
@@ -606,60 +601,54 @@ where
         let content_left = legend_left_x + left_width;
         let plot_top = title_height + above_legend_h + top_height;
 
-        // Title at (0, 0)
-        if let Some(node) = title_node {
-            layout_children.push(node.move_to(Point::new(0.0, 0.0)));
-        }
-
-        // Legend — position depends on config
-        let legend_node = legend_tb_node.or(legend_side_node);
-        if let Some(node) = legend_node {
+        // Title is at (0, 0). Legend position depends on config.
+        if legend_tb_node || legend_side_node {
             let pos = match legend_pos.unwrap_or(LPos::Above) {
                 LPos::Above => Point::new(content_left, title_height),
                 LPos::Below => Point::new(content_left, plot_top + plot_height + bottom_height),
                 LPos::Left => Point::new(0.0, plot_top),
                 LPos::Right => Point::new(content_left + plot_width, plot_top),
             };
-            let size = node.size();
+            let size = tree.children[1].size;
             self.legend_bounds = Some(crate::core::Rectangle {
                 x: pos.x,
                 y: pos.y,
                 width: size.width,
                 height: size.height,
             });
-            layout_children.push(node.move_to(pos));
+            tree.children[1].translation = Vector::new(pos.x, pos.y);
         } else {
             self.legend_bounds = None;
         }
 
         // Top axis — above plot area
-        if let Some(node) = top_axis_node {
-            layout_children.push(node.move_to(Point::new(content_left, plot_top - top_height)));
+        if top_axis_node.is_some() {
+            tree.children[2].translation = Vector::new(content_left, plot_top - top_height);
         }
 
         // Left axis. The axis border line itself is drawn inside the plot
         // area frame by `plot_area::draw_axis_borders`, so the left axis
         // frame contains only the labels and tick marks — no +1 width
         // hack needed to bridge the gap to the plot area.
-        if let Some(node) = left_axis_node {
-            layout_children.push(node.move_to(Point::new(legend_left_x, plot_top)));
+        if left_axis_node.is_some() {
+            tree.children[5].translation = Vector::new(legend_left_x, plot_top);
         }
 
         // Plot area
         self.plot_area_offset = Point::new(content_left, plot_top);
-        layout_children.push(plot_area_node.move_to(self.plot_area_offset));
+        tree.children[6].translation = Vector::new(content_left, plot_top);
 
         // Bottom axis
-        if let Some(node) = bottom_axis_node {
-            layout_children.push(node.move_to(Point::new(content_left, plot_top + plot_height)));
+        if bottom_axis_node.is_some() {
+            tree.children[4].translation = Vector::new(content_left, plot_top + plot_height);
         }
 
         // Right axis — to the right of plot area
-        if let Some(node) = right_axis_node {
-            layout_children.push(node.move_to(Point::new(content_left + plot_width, plot_top)));
+        if right_axis_node.is_some() {
+            tree.children[3].translation = Vector::new(content_left + plot_width, plot_top);
         }
 
-        Node::with_children(available, layout_children)
+        tree.size = available;
     }
 
     /// Draws the scene by delegating to its 7 pieces.
@@ -671,7 +660,7 @@ where
         renderer: &mut Renderer,
         design: &D,
         style: &crate::core::renderer::Style,
-        layout: crate::core::Layout<'_>,
+        layout: crate::core::Layout,
         cursor: crate::core::mouse::Cursor,
         viewport: &crate::core::Rectangle,
         hidden_series: &std::collections::HashSet<String>,
@@ -682,9 +671,8 @@ where
         let seed = design.palette_seed();
         let resolved = palette::Resolved::resolve(&self.palette, &seed, self.color_slots);
 
-        // Navigate layout children in the same order as layout()
-        // Layout tree structure: [title?, left_axis?, plot_area, bottom_axis?]
-        let mut children_layouts = layout.children();
+        // Geometry is stored in the scene's seven fixed child trees.
+        let child_layout = |index| layout.iter(&tree.children).nth(index).unwrap().0;
 
         // Tree indices:
         // 0: title, 1: legend, 2: top_axis, 3: right_axis
@@ -692,7 +680,7 @@ where
 
         // Title
         if let Some(title) = &self.title {
-            let title_layout = children_layouts.next().expect("title layout must exist");
+            let title_layout = child_layout(0);
             title.draw(
                 &tree.children[0],
                 renderer,
@@ -706,7 +694,7 @@ where
 
         // Legend
         if let Some(legend) = &self.legend {
-            let legend_layout = children_layouts.next().expect("legend layout must exist");
+            let legend_layout = child_layout(1);
             legend.draw(
                 &tree.children[1],
                 renderer,
@@ -722,13 +710,13 @@ where
 
         // Top axis (secondary X)
         if let Some(guide) = &self.top_axis {
-            let top_layout = children_layouts.next().expect("top axis layout must exist");
+            let top_layout = child_layout(2);
             guide.draw(&tree.children[2], renderer, design, style, top_layout, cursor, viewport);
         }
 
         // Left axis
         if let Some(guide) = &self.left_axis {
-            let left_layout = children_layouts.next().expect("left axis layout must exist");
+            let left_layout = child_layout(5);
             guide.draw(
                 &tree.children[5],
                 renderer,
@@ -741,7 +729,7 @@ where
         }
 
         // Plot area
-        let plot_layout = children_layouts.next().expect("plot layout must exist");
+        let plot_layout = child_layout(6);
 
         // Draw gridlines before marks so marks render on top.
         // Tick positions come from guide state (data coordinates); the plot
@@ -799,7 +787,7 @@ where
 
         // Bottom axis (labels and ticks)
         if let Some(guide) = &self.bottom_axis {
-            let bottom_layout = children_layouts.next().expect("bottom axis layout must exist");
+            let bottom_layout = child_layout(4);
             guide.draw(
                 &tree.children[4],
                 renderer,
@@ -813,7 +801,7 @@ where
 
         // Right axis (secondary Y)
         if let Some(guide) = &self.right_axis {
-            let right_layout = children_layouts.next().expect("right axis layout must exist");
+            let right_layout = child_layout(3);
             guide.draw(
                 &tree.children[3],
                 renderer,

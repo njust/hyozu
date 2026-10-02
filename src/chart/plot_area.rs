@@ -1,5 +1,5 @@
 use crate::core::Rectangle;
-use crate::core::layout::{Limits, Node};
+use crate::core::layout::Limits;
 use crate::core::widget::{Tree, tree};
 use crate::data::Datum;
 
@@ -264,6 +264,7 @@ where
                 secondary_plane: None,
             }),
             children,
+            ..Tree::empty()
         }
     }
 
@@ -653,9 +654,9 @@ where
         axis_bounds: Option<(f64, f64, f64, f64)>, // (x_min, x_max, y_min, y_max) from primary axes
         secondary_axis_bounds: Option<(f64, f64, f64, f64)>, // bounds from secondary axes
         axis_layout: AxisLayout,                   // Physical dimensions of axes
-    ) -> Node {
+    ) {
         let state = tree.state.downcast_mut::<State>();
-        let size = limits.max();
+        let size = limits.max;
 
         // Use axis bounds if provided, otherwise compute from data
         let (x_min, x_max, y_min, y_max) = axis_bounds.unwrap_or_else(|| self.compute_data_bounds());
@@ -802,7 +803,7 @@ where
         state.plane = Some(plane);
         state.secondary_plane = secondary_plane;
 
-        Node::new(size)
+        tree.size = size;
     }
 
     /// Draws major and minor gridlines into the plot area using the stored plane.
@@ -816,7 +817,7 @@ where
         tree: &crate::core::widget::Tree,
         renderer: &mut Renderer,
         design: &D,
-        layout: crate::core::Layout<'_>,
+        layout: crate::core::Layout,
         x_axis: Option<&crate::data::Axis>,
         y_axis: Option<&crate::data::Axis>,
         x_ticks: &[f64],
@@ -993,7 +994,7 @@ where
         tree: &crate::core::widget::Tree,
         renderer: &mut Renderer,
         design: &D,
-        layout: crate::core::Layout<'_>,
+        layout: crate::core::Layout,
         bottom_axis: Option<&crate::data::Axis>,
         left_axis: Option<&crate::data::Axis>,
         top_axis: Option<&crate::data::Axis>,
@@ -1107,7 +1108,7 @@ where
         renderer: &mut Renderer,
         design: &D,
         style: &crate::core::renderer::Style,
-        layout: crate::core::Layout<'_>,
+        layout: crate::core::Layout,
         cursor: crate::core::mouse::Cursor,
         viewport: &crate::core::Rectangle,
         palette: &crate::palette::Resolved,

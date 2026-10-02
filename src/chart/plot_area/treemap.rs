@@ -1,6 +1,6 @@
 use super::Plane;
 use crate::core::Size;
-use crate::core::layout::{Limits, Node};
+use crate::core::layout::Limits;
 use crate::core::widget::{Tree, tree};
 use crate::widget::canvas::{Frame, Path, Text as CanvasText};
 
@@ -68,6 +68,7 @@ where
                 item_labels: Vec::new(),
             }),
             children: Vec::new(),
+            ..Tree::empty()
         }
     }
 
@@ -77,13 +78,14 @@ where
     }
 
     /// Layout the treemap — compute rectangle positions using squarified algorithm.
-    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, limits: &Limits, _plane: &Plane) -> Node {
+    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, limits: &Limits, _plane: &Plane) {
         let state = tree.state.downcast_mut::<State>();
-        let size = limits.max();
+        let size = limits.max;
 
         if self.data.items.is_empty() {
             state.item_rects.clear();
-            return Node::new(Size::ZERO);
+            tree.size = Size::ZERO;
+            return;
         }
 
         let gap = self.data.gap;
@@ -103,7 +105,8 @@ where
 
         if total <= 0.0 {
             state.item_rects.clear();
-            return Node::new(Size::ZERO);
+            tree.size = Size::ZERO;
+            return;
         }
 
         // Compute rectangles using squarified treemap algorithm
@@ -183,7 +186,7 @@ where
             })
             .collect();
 
-        Node::new(Size::ZERO)
+        tree.size = Size::ZERO
     }
 
     /// Draws the treemap chart.
@@ -194,7 +197,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         _style: &crate::core::renderer::Style,
-        layout: crate::core::Layout<'_>,
+        layout: crate::core::Layout,
         _cursor: crate::core::mouse::Cursor,
         _viewport: &crate::core::Rectangle,
         color_offset: usize,

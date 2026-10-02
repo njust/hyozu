@@ -1,5 +1,5 @@
 use super::Plane;
-use crate::core::layout::{Limits, Node};
+use crate::core::layout::Limits;
 use crate::core::widget::{Tree, tree};
 use crate::core::{Point, Size};
 use crate::data::Datum;
@@ -63,6 +63,7 @@ where
             tag: tree::Tag::of::<State>(),
             state: tree::State::new(State { entries: Vec::new() }),
             children: Vec::new(),
+            ..Tree::empty()
         }
     }
 
@@ -72,13 +73,14 @@ where
     }
 
     /// Layout the violin -- compute mirrored density shape positions
-    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, _limits: &Limits, plane: &Plane) -> Node {
+    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, _limits: &Limits, plane: &Plane) {
         let state = tree.state.downcast_mut::<State>();
 
         let num_entries = self.data.entries.len();
         if num_entries == 0 {
             state.entries.clear();
-            return Node::new(Size::ZERO);
+            tree.size = Size::ZERO;
+            return;
         }
 
         let total_width = plane.bounds.width;
@@ -146,7 +148,7 @@ where
             });
         }
 
-        Node::new(Size::ZERO)
+        tree.size = Size::ZERO
     }
 
     /// Draws the violin chart
@@ -157,7 +159,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         _style: &crate::core::renderer::Style,
-        layout: crate::core::Layout<'_>,
+        layout: crate::core::Layout,
         _cursor: crate::core::mouse::Cursor,
         _viewport: &crate::core::Rectangle,
         color_offset: usize,

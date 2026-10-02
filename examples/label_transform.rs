@@ -1,3 +1,4 @@
+use iced::Widget as _;
 use hyozu::axis::Placement;
 use hyozu::data::Action;
 use hyozu::{Data, bar, bars, chart, item, props};
@@ -9,7 +10,7 @@ pub fn main() -> iced::Result {
     iced::application(App::new, App::update, App::view)
         .title("hyozu • customizing spacing and axis labels")
         .settings(iced::Settings {
-            default_text_size: 13.into(),
+            text_size: 13.into(),
             ..Default::default()
         })
         .theme(iced::Theme::Light)
@@ -111,14 +112,18 @@ impl App {
     }
 
     fn view(&self) -> Element<'_, Message> {
+        let size_slider: Element<'_, props::bar::Property> =
+            slider(0.1..=1.0, self.size, props::bar::Size).step(0.01f32).width(200).boxed();
+        let spacing_slider: Element<'_, props::bar::Property> =
+            slider(0.0..=1.0, self.spacing, props::bar::Spacing).step(0.01f32).width(200).boxed();
+
         center(
             column![
                 container(
                     row![
                         row![
                             text("Bar Length:"),
-                            Element::from(slider(0.1..=1.0, self.size, props::bar::Size).step(0.01f32).width(200))
-                                .map(item::Bars.with(0))
+                            size_slider.map(item::Bars.with(0))
                                 .map(Message::Set),
                             text!("{:.0}%", self.size * 100.0).width(40).align_x(End),
                         ]
@@ -126,12 +131,7 @@ impl App {
                         .align_y(Center),
                         row![
                             text("Spacing:"),
-                            Element::from(
-                                slider(0.0..=1.0, self.spacing, props::bar::Spacing)
-                                    .step(0.01f32)
-                                    .width(200)
-                            )
-                            .map(item::Bars.with(0))
+                            spacing_slider.map(item::Bars.with(0))
                             .map(Message::Set),
                             text!("{:.0}%", self.spacing * 100.0).width(40).align_x(End),
                         ]
@@ -159,6 +159,6 @@ impl App {
             .spacing(20),
         )
         .padding(20)
-        .into()
+        .boxed()
     }
 }
