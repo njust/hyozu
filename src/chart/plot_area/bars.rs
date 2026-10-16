@@ -125,6 +125,7 @@ where
         plot_size: Size,
         x_bounds: (f64, f64),
         y_bounds: (f64, f64),
+        hidden_series: &std::collections::HashSet<String>,
     ) -> PlotInsets {
         use crate::mark::bar::Direction;
 
@@ -147,6 +148,9 @@ where
         let pad = 4.0_f32;
 
         for series in &self.data.series {
+            if series.name().is_some_and(|name| hidden_series.contains(name)) {
+                continue;
+            }
             let Some(label_config) = &series.label else {
                 continue;
             };
@@ -207,7 +211,14 @@ where
     }
 
     /// Layout the bars - calculates bar positions and sizes
-    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, _limits: &Limits, plane: &Plane) {
+    pub fn layout(
+        &self,
+        tree: &mut Tree,
+        _renderer: &Renderer,
+        _limits: &Limits,
+        plane: &Plane,
+        hidden_series: &std::collections::HashSet<String>,
+    ) {
         use crate::mark::bar::Direction;
 
         let state = tree.state.downcast_mut::<State>();
@@ -229,14 +240,20 @@ where
 
         let bar_length = self.data.size.get();
         let spacing_prop = self.data.spacing.get();
-        let num_series = self.data.series.len();
+        let visible: Vec<bool> = self
+            .data
+            .series
+            .iter()
+            .map(|series| !series.name().is_some_and(|name| hidden_series.contains(name)))
+            .collect();
+        let num_series = visible.iter().filter(|&&show| show).count();
 
         match self.data.direction {
             Direction::Horizontal => {
-                self.layout_horizontal(state, plane, num_bins, num_series, bar_length, spacing_prop);
+                self.layout_horizontal(state, plane, num_bins, num_series, bar_length, spacing_prop, &visible);
             }
             Direction::Vertical => {
-                self.layout_vertical(state, plane, num_bins, num_series, bar_length, spacing_prop);
+                self.layout_vertical(state, plane, num_bins, num_series, bar_length, spacing_prop, &visible);
             }
         }
 
@@ -259,6 +276,7 @@ where
     }
 
     /// Layout bars vertically (default) - bars grow upward from baseline.
+    #[allow(clippy::too_many_arguments)]
     fn layout_vertical(
         &self,
         state: &mut State,
@@ -267,6 +285,7 @@ where
         num_series: usize,
         bar_length: f32,
         spacing_prop: f32,
+        visible: &[bool],
     ) {
         use crate::mark::bar::Layout;
 
@@ -298,6 +317,10 @@ where
                     .iter()
                     .enumerate()
                     .map(|(series_idx, series)| {
+                        if !visible[series_idx] {
+                            return Vec::new();
+                        }
+                        let visible_index = visible[..series_idx].iter().filter(|&&show| show).count();
                         series
                             .points
                             .iter()
@@ -311,7 +334,7 @@ where
                                 let bar_center_x = plane.to_pixel(Datum::x(bin_idx as f64)).x;
                                 let total_group_width = bin_width * bar_length;
                                 let group_start = bar_center_x - total_group_width / 2.0;
-                                let x = group_start + series_idx as f32 * (bar_width + spacing_px);
+                                let x = group_start + visible_index as f32 * (bar_width + spacing_px);
 
                                 Rectangle {
                                     x,
@@ -331,9 +354,13 @@ where
                 let bar_width = bin_width * bar_length;
 
                 // Use fold to accumulate both rectangles and cumulative tops
-                let (series_rects, _) = self.data.series.iter().fold(
+                let (series_rects, _) = self.data.series.iter().enumerate().fold(
                     (Vec::new(), vec![zero_y; num_bins]),
-                    |(mut all_rects, mut cumulative_tops), series| {
+                    |(mut all_rects, mut cumulative_tops), (series_idx, series)| {
+                        if !visible[series_idx] {
+                            all_rects.push(Vec::new());
+                            return (all_rects, cumulative_tops);
+                        }
                         let rects = series
                             .points
                             .iter()
@@ -375,7 +402,11 @@ where
                     .data
                     .series
                     .iter()
-                    .map(|series| {
+                    .enumerate()
+                    .map(|(series_idx, series)| {
+                        if !visible[series_idx] {
+                            return Vec::new();
+                        }
                         series
                             .points
                             .iter()
@@ -403,6 +434,7 @@ where
     }
 
     /// Layout bars horizontally - bars grow rightward from baseline.
+    #[allow(clippy::too_many_arguments)]
     fn layout_horizontal(
         &self,
         state: &mut State,
@@ -411,6 +443,7 @@ where
         num_series: usize,
         bar_length: f32,
         spacing_prop: f32,
+        visible: &[bool],
     ) {
         use crate::mark::bar::Layout;
 
@@ -436,6 +469,10 @@ where
                     .iter()
                     .enumerate()
                     .map(|(series_idx, series)| {
+                        if !visible[series_idx] {
+                            return Vec::new();
+                        }
+                        let visible_index = visible[..series_idx].iter().filter(|&&show| show).count();
                         series
                             .points
                             .iter()
@@ -450,7 +487,7 @@ where
                                 let bar_center_y = plane.to_pixel(Datum::new(0.0, bin_idx as f64)).y;
                                 let total_group_height = bin_height * bar_length;
                                 let group_start = bar_center_y - total_group_height / 2.0;
-                                let y = group_start + series_idx as f32 * (bar_height + spacing_px);
+                                let y = group_start + visible_index as f32 * (bar_height + spacing_px);
 
                                 Rectangle {
                                     x,
@@ -469,9 +506,13 @@ where
                 let bar_height = bin_height * bar_length;
 
                 // Accumulate along x instead of y
-                let (series_rects, _) = self.data.series.iter().fold(
+                let (series_rects, _) = self.data.series.iter().enumerate().fold(
                     (Vec::new(), vec![zero_x; num_bins]),
-                    |(mut all_rects, mut cumulative_rights), series| {
+                    |(mut all_rects, mut cumulative_rights), (series_idx, series)| {
+                        if !visible[series_idx] {
+                            all_rects.push(Vec::new());
+                            return (all_rects, cumulative_rights);
+                        }
                         let rects = series
                             .points
                             .iter()
@@ -511,7 +552,11 @@ where
                     .data
                     .series
                     .iter()
-                    .map(|series| {
+                    .enumerate()
+                    .map(|(series_idx, series)| {
+                        if !visible[series_idx] {
+                            return Vec::new();
+                        }
                         series
                             .points
                             .iter()
@@ -642,7 +687,7 @@ where
         let radius = self.data.corner_radius;
         // For stacked layout, only the topmost segment of each stack should
         // round its end corners, so middle segments meet without gaps.
-        let total_series = self.data.series.len();
+        let last_visible_series = state.series_rects.iter().rposition(|rects| !rects.is_empty());
         let is_stacked = self.data.layout == crate::mark::bar::Layout::Stacked;
 
         // The design's palette seed is used by fill encodings to build a
@@ -652,7 +697,7 @@ where
 
         // Draw each series
         for (series_idx, (series, rects)) in self.data.series.iter().zip(state.series_rects.iter()).enumerate() {
-            let round_this_series = radius > 0.0 && (!is_stacked || series_idx + 1 == total_series);
+            let round_this_series = radius > 0.0 && (!is_stacked || Some(series_idx) == last_visible_series);
             // Determine base color for this series
             let base_color = if let Some(series_color) = series.color {
                 series_color.resolve(background, text_pair, None)
@@ -980,6 +1025,86 @@ fn label_position(
                 Horizontal::Center,
                 Vertical::Bottom,
             ),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Bars, Plane, State};
+    use crate::core::Rectangle;
+    use crate::mark::bar;
+
+    fn plane(horizontal: bool) -> Plane {
+        Plane {
+            x_min: if horizontal { 0.0 } else { -0.5 },
+            x_max: if horizontal { 10.0 } else { 0.5 },
+            y_min: if horizontal { -0.5 } else { 0.0 },
+            y_max: if horizontal { 0.5 } else { 10.0 },
+            bounds: Rectangle {
+                x: 0.0,
+                y: 0.0,
+                width: 100.0,
+                height: 100.0,
+            },
+            obstacles: Vec::new(),
+        }
+    }
+
+    fn state() -> State {
+        State {
+            series_rects: Vec::new(),
+            label_rects: Vec::new(),
+            series_fill_plans: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn grouped_bars_close_hidden_series_gap_in_both_directions() {
+        let data = bar::Bars::from_series(vec![bar::bar([2]), bar::bar([3]), bar::bar([5])]);
+        let bars = Bars::<(), crate::widget::Renderer>::new(&data);
+        for horizontal in [false, true] {
+            let mut state = state();
+            let visible = [true, false, true];
+            if horizontal {
+                bars.layout_horizontal(&mut state, &plane(true), 1, 2, 0.75, 0.0, &visible);
+            } else {
+                bars.layout_vertical(&mut state, &plane(false), 1, 2, 0.75, 0.0, &visible);
+            }
+            assert!(state.series_rects[1].is_empty());
+            let first = state.series_rects[0][0];
+            let last = state.series_rects[2][0];
+            if horizontal {
+                assert_eq!(first.height, 37.5);
+                assert_eq!(last.y, first.y + first.height);
+            } else {
+                assert_eq!(first.width, 37.5);
+                assert_eq!(last.x, first.x + first.width);
+            }
+            assert!(bars.compute_label_rects(&state)[1].is_empty());
+        }
+    }
+
+    #[test]
+    fn stacked_bars_skip_hidden_values_in_both_directions() {
+        let data = bar::Bars::from_series(vec![bar::bar([2]), bar::bar([3]), bar::bar([5])]).stacked();
+        let bars = Bars::<(), crate::widget::Renderer>::new(&data);
+        for horizontal in [false, true] {
+            let mut state = state();
+            let visible = [true, false, true];
+            if horizontal {
+                bars.layout_horizontal(&mut state, &plane(true), 1, 2, 0.75, 0.0, &visible);
+            } else {
+                bars.layout_vertical(&mut state, &plane(false), 1, 2, 0.75, 0.0, &visible);
+            }
+            assert!(state.series_rects[1].is_empty());
+            let first = state.series_rects[0][0];
+            let last = state.series_rects[2][0];
+            if horizontal {
+                assert_eq!(last.x, first.x + first.width);
+            } else {
+                assert_eq!(last.y + last.height, first.y);
+            }
         }
     }
 }

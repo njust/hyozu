@@ -298,6 +298,7 @@ where
         tree: &mut Tree,
         renderer: &Renderer,
         limits: &crate::core::layout::Limits,
+        hidden_series: &std::collections::HashSet<String>,
     ) {
         use crate::core::{Point, Size, Vector};
         use crate::data::legend::Position as LPos;
@@ -458,7 +459,7 @@ where
             let xb = x_bounds.unwrap_or((0.0, 1.0));
             let yb = y_bounds.unwrap_or((0.0, 1.0));
             self.plot_area
-                .compute_series_insets(crate::core::Size::new(plot_width, plot_height), xb, yb)
+                .compute_series_insets(crate::core::Size::new(plot_width, plot_height), xb, yb, hidden_series)
         };
 
         // Phase 7: Final layout pass
@@ -588,6 +589,7 @@ where
             axis_bounds,
             secondary_bounds,
             axis_layout,
+            hidden_series,
         );
 
         // Phase 8: Position all children in the tree

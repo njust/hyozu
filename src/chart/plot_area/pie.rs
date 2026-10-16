@@ -10,6 +10,37 @@ use crate::widget::renderer::geometry;
 /// Number of line segments per full circle for arc approximation.
 const ARC_SEGMENTS_PER_TAU: usize = 64;
 
+/// Preserve original slice indices while redistributing visible slices around the circle.
+fn visible_angles(
+    slices: &[crate::mark::pie::Slice],
+    hidden_series: &std::collections::HashSet<String>,
+) -> (f64, Vec<(f32, f32)>) {
+    let total: f64 = slices
+        .iter()
+        .filter(|slice| !slice.get_name().is_some_and(|name| hidden_series.contains(name)))
+        .map(|slice| slice.value.max(0.0))
+        .sum();
+    if total == 0.0 {
+        return (total, Vec::new());
+    }
+
+    let mut current_angle = -std::f32::consts::FRAC_PI_2;
+    let angles = slices
+        .iter()
+        .map(|slice| {
+            let value = if slice.get_name().is_some_and(|name| hidden_series.contains(name)) {
+                0.0
+            } else {
+                slice.value.max(0.0)
+            };
+            let start = current_angle;
+            current_angle += (value / total) as f32 * std::f32::consts::TAU;
+            (start, current_angle)
+        })
+        .collect();
+    (total, angles)
+}
+
 /// State for Pie — stores pre-calculated slice angles and geometry for hit-testing
 pub struct State {
     /// Start and end angles for each slice (in radians)
@@ -69,13 +100,21 @@ where
     }
 
     /// Layout the pie — compute angles from values
-    pub fn layout(&self, tree: &mut Tree, _renderer: &Renderer, limits: &Limits, _plane: &Plane) {
+    pub fn layout(
+        &self,
+        tree: &mut Tree,
+        _renderer: &Renderer,
+        limits: &Limits,
+        _plane: &Plane,
+        hidden_series: &std::collections::HashSet<String>,
+    ) {
         let state = tree.state.downcast_mut::<State>();
 
-        let total: f64 = self.data.slices.iter().map(|s| s.value.max(0.0)).sum();
+        let (total, angles) = visible_angles(&self.data.slices, hidden_series);
 
         if total == 0.0 {
             state.slice_angles.clear();
+            state.label_rects.clear();
             tree.size = Size::ZERO;
             return;
         }
@@ -91,20 +130,7 @@ where
         state.outer_radius = radius;
         state.inner_radius = inner_radius;
 
-        let mut current_angle: f32 = -std::f32::consts::FRAC_PI_2; // Start at top (12 o'clock)
-        state.slice_angles = self
-            .data
-            .slices
-            .iter()
-            .map(|slice| {
-                let proportion = (slice.value.max(0.0) / total) as f32;
-                let sweep = proportion * std::f32::consts::TAU;
-                let start = current_angle;
-                let end = current_angle + sweep;
-                current_angle = end;
-                (start, end)
-            })
-            .collect();
+        state.slice_angles = angles;
 
         // Compute label rects for hit-testing
         state.label_rects = state
@@ -112,6 +138,9 @@ where
             .iter()
             .zip(self.data.slices.iter())
             .map(|((start, end), slice)| {
+                if start == end {
+                    return None;
+                }
                 let label = match &slice.label {
                     Some(l) => l,
                     None => return None,
@@ -187,12 +216,19 @@ where
         let radius = layout_bounds.width.min(layout_bounds.height) / 2.0 * 0.9;
         let inner_radius = radius * self.data.hole;
 
-        // Compute gap offset for each slice
-        let has_gap = self.data.gap > 0.0 && self.data.slices.len() > 1;
+        // Compute gap offset for each visible slice
+        let has_gap = self.data.gap > 0.0 && state.slice_angles.iter().filter(|(start, end)| start < end).count() > 1;
         let gap_offset = self.data.gap / 2.0;
 
         // Compute total for label percentages
-        let total: f64 = self.data.slices.iter().map(|s| s.value.max(0.0)).sum();
+        let total: f64 = self
+            .data
+            .slices
+            .iter()
+            .zip(state.slice_angles.iter())
+            .filter(|(_, (start, end))| start < end)
+            .map(|(slice, _)| slice.value.max(0.0))
+            .sum();
 
         // Track resolved colors for label contrast
         let mut slice_colors = Vec::with_capacity(self.data.slices.len());
@@ -200,6 +236,10 @@ where
         // Draw each slice
         for (i, ((start_angle, end_angle), slice)) in state.slice_angles.iter().zip(self.data.slices.iter()).enumerate()
         {
+            if start_angle >= end_angle {
+                slice_colors.push(background);
+                continue;
+            }
             let color = if let Some(slice_color) = slice.color {
                 slice_color.resolve(background, text_pair, None)
             } else {
@@ -252,6 +292,9 @@ where
             for (i, ((start_angle, end_angle), slice)) in
                 state.slice_angles.iter().zip(self.data.slices.iter()).enumerate()
             {
+                if start_angle >= end_angle {
+                    continue;
+                }
                 let label = match &slice.label {
                     Some(l) => l,
                     None => continue,
@@ -380,7 +423,7 @@ where
             }
 
             for (i, (start_angle, end_angle)) in state.slice_angles.iter().enumerate() {
-                if !should_highlight(i) {
+                if !should_highlight(i) || start_angle >= end_angle {
                     continue;
                 }
 
@@ -388,7 +431,8 @@ where
                 let end = *end_angle;
 
                 // Apply gap offset (same as draw)
-                let has_gap = self.data.gap > 0.0 && self.data.slices.len() > 1;
+                let has_gap =
+                    self.data.gap > 0.0 && state.slice_angles.iter().filter(|(start, end)| start < end).count() > 1;
                 let gap_offset = self.data.gap / 2.0;
                 let (scx, scy) = if has_gap {
                     let mid = (start + end) / 2.0;
@@ -475,5 +519,32 @@ fn trace_arc(
             cx + radius * angle.cos(),
             cy + radius * angle.sin(),
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::visible_angles;
+    use crate::mark::pie::slice;
+    use std::collections::HashSet;
+
+    #[test]
+    fn hidden_slice_reflows_and_keeps_original_indices() {
+        let slices = [slice(2).name("A"), slice(3).name("B"), slice(5).name("C")];
+        let hidden = HashSet::from(["B".to_string()]);
+        let (total, angles) = visible_angles(&slices, &hidden);
+        assert_eq!(total, 7.0);
+        assert_eq!(angles.len(), 3);
+        assert_eq!(angles[1].0, angles[1].1);
+        assert_eq!(angles[1].0, angles[0].1);
+        assert_eq!(angles[2].0, angles[1].1);
+        assert!((angles[0].1 - angles[0].0 - 2.0 / 7.0 * std::f32::consts::TAU).abs() < 1e-5);
+        assert!((angles[2].1 - angles[0].0 - std::f32::consts::TAU).abs() < 1e-5);
+
+        let (total, angles) = visible_angles(&slices, &HashSet::new());
+        assert_eq!(total, 10.0);
+        assert!(angles.iter().all(|(start, end)| start < end));
+        let (_, none) = visible_angles(&slices, &HashSet::from(["A".into(), "B".into(), "C".into()]));
+        assert!(none.is_empty());
     }
 }

@@ -312,10 +312,15 @@ where
 
         // Get the scene's tree
         let scene_tree = &mut tree.children[0];
+        let hidden_series = &tree.state.downcast_ref::<State>().hidden_series;
 
         // Delegate layout to scene with padded limits
-        self.scene
-            .layout(scene_tree, renderer, &layout::Limits::new(Size::ZERO, inner_size));
+        self.scene.layout(
+            scene_tree,
+            renderer,
+            &layout::Limits::new(Size::ZERO, inner_size),
+            hidden_series,
+        );
 
         scene_tree.translation = crate::core::Vector::new(self.padding.left, self.padding.top);
         tree.size = size;
@@ -363,6 +368,7 @@ where
                 state.hidden_series.insert(entry.name.clone());
             }
             shell.capture_event();
+            shell.invalidate_layout();
             shell.request_redraw();
             return;
         }
@@ -513,7 +519,7 @@ where
                                 }
 
                                 for (slice_idx, (start_angle, end_angle)) in pie_state.slice_angles.iter().enumerate() {
-                                    if angle >= *start_angle && angle <= *end_angle {
+                                    if start_angle < end_angle && angle >= *start_angle && angle <= *end_angle {
                                         shell.publish(on_action(Action::Clicked(crate::target::Target::Entry {
                                             mark: mark_idx,
                                             series: 0,

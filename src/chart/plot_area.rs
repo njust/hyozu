@@ -629,11 +629,12 @@ where
         plot_size: crate::core::Size,
         x_bounds: (f64, f64),
         y_bounds: (f64, f64),
+        hidden_series: &std::collections::HashSet<String>,
     ) -> PlotInsets {
         let mut insets = PlotInsets::default();
         for series in &self.series {
             let series_insets = match series {
-                Series::Bars(bars) => bars.compute_label_insets(plot_size, x_bounds, y_bounds),
+                Series::Bars(bars) => bars.compute_label_insets(plot_size, x_bounds, y_bounds, hidden_series),
                 _ => continue,
             };
             insets.left = insets.left.max(series_insets.left);
@@ -654,6 +655,7 @@ where
         axis_bounds: Option<(f64, f64, f64, f64)>, // (x_min, x_max, y_min, y_max) from primary axes
         secondary_axis_bounds: Option<(f64, f64, f64, f64)>, // bounds from secondary axes
         axis_layout: AxisLayout,                   // Physical dimensions of axes
+        hidden_series: &std::collections::HashSet<String>,
     ) {
         let state = tree.state.downcast_mut::<State>();
         let size = limits.max;
@@ -755,7 +757,7 @@ where
                     line.layout(series_tree, renderer, limits, use_plane);
                 }
                 Series::Bars(bars) => {
-                    bars.layout(series_tree, renderer, limits, use_plane);
+                    bars.layout(series_tree, renderer, limits, use_plane, hidden_series);
                 }
                 Series::BoxPlot(bp) => {
                     bp.layout(series_tree, renderer, limits, use_plane);
@@ -767,7 +769,7 @@ where
                     c.layout(series_tree, renderer, limits, use_plane);
                 }
                 Series::Pie(pie) => {
-                    pie.layout(series_tree, renderer, limits, use_plane);
+                    pie.layout(series_tree, renderer, limits, use_plane, hidden_series);
                 }
                 Series::Gauge(gauge) => {
                     gauge.layout(series_tree, renderer, limits, use_plane);
